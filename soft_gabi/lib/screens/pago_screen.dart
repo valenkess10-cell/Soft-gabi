@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../data/catalogo.dart';
+import '../providers/cantina_scope.dart';
 import '../theme.dart';
 import '../utils/formato.dart';
 import '../utils/pedidos_util.dart';
+import 'auth_screen.dart';
+import 'creditos_screen.dart';
 
 /// Lo que devuelve PagoScreen al confirmar.
 class ResultadoPago {
@@ -30,6 +33,7 @@ const _metodos = [
   _MetodoPago('mercadopago', '💙', 'Mercado Pago', Color(0xFF009EE3)),
   _MetodoPago('tarjeta', '💳', 'Tarjeta', Color(0xFF1E293B)),
   _MetodoPago('efectivo', '💵', 'Efectivo', Color(0xFFD97706)),
+  _MetodoPago('creditos', '🪙', 'Créditos', AppColors.verde),
 ];
 
 /// Pantalla de pago. Al confirmar devuelve un [ResultadoPago] (método,
@@ -81,8 +85,14 @@ class _PagoScreenState extends State<PagoScreen> {
     if (mounted) setState(() => _copiado = false);
   }
 
+  bool get _alcanzanCreditos {
+    final cantina = CantinaScope.read(context);
+    return cantina.estaLogueado && cantina.saldoCreditos >= widget.total;
+  }
+
   void _confirmar() {
     if (_tipo == 'tarjeta' && !_formTarjeta.currentState!.validate()) return;
+    if (_tipo == 'creditos' && !_alcanzanCreditos) return;
     int? pagaCon;
     if (_tipo == 'efectivo') {
       pagaCon = int.tryParse(_pagaCon.text.trim());
@@ -102,6 +112,7 @@ class _PagoScreenState extends State<PagoScreen> {
   String _textoBoton() => switch (_tipo) {
         'transferencia' => 'Ya transferí / Enviar pedido',
         'mercadopago' => 'Pagar con Mercado Pago',
+        'creditos' => 'Pagar con créditos',
         'tarjeta' => 'Pagar con tarjeta',
         _ => 'Confirmar pedido en efectivo',
       };
@@ -166,6 +177,14 @@ class _PagoScreenState extends State<PagoScreen> {
                   onCopiar: _copiarAlias,
                 ),
               'mercadopago' => const _PanelMercadoPago(),
+              'creditos' => _PanelCreditos(
+                  total: widget.total,
+                  logueado: CantinaScope.of(context).estaLogueado,
+                  saldo: CantinaScope.of(context).saldoCreditos,
+                  onCargar: () => Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => const CreditosScreen())),
+                  onIngresar: () => AuthScreen.mostrar(context),
+                ),
               'tarjeta' => _PanelTarjeta(
                   formKey: _formTarjeta,
                   numero: _numeroTarjeta,
@@ -195,7 +214,10 @@ class _PagoScreenState extends State<PagoScreen> {
             ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: _confirmar,
+              onPressed: _tipo == 'creditos' && !(CantinaScope.of(context).estaLogueado &&
+                          CantinaScope.of(context).saldoCreditos >= widget.total)
+                  ? null
+                  : _confirmar,
               child: Text(_textoBoton()),
             ),
           ],
@@ -317,6 +339,79 @@ class _PanelTransferencia extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PanelCreditos extends StatelessWidget {
+  final int total;
+  final int saldo;
+  final bool logueado;
+  final VoidCallback onCargar;
+  final VoidCallback onIngresar;
+
+  const _PanelCreditos({
+    required this.total,
+    required this.saldo,
+    required this.logueado,
+    required this.onCargar,
+    required this.onIngresar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const verdeOscuro = Color(0xFF064E3B);
+    final alcanza = logueado && saldo >= total;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.verdeClaro,
+        border: Border.all(color: const Color(0xFFA7F3D0)),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          const Text('🪙', style: TextStyle(fontSize: 32)),
+          const SizedBox(height: 6),
+          if (!logueado) ...[
+            const Text('Necesitás una cuenta',
+                style: TextStyle(fontWeight: FontWeight.w900, color: verdeOscuro, fontSize: 16)),
+            const SizedBox(height: 4),
+            const Text(
+              'Los créditos se guardan en tu cuenta. Creala gratis y pedile a tus papás que te carguen.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: verdeOscuro),
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.verde),
+              onPressed: onIngresar,
+              child: const Text('  Crear cuenta / Ingresar  '),
+            ),
+          ] else ...[
+            Text('Tu saldo: ${pesos(saldo)}',
+                style: const TextStyle(fontWeight: FontWeight.w900, color: verdeOscuro, fontSize: 18)),
+            const SizedBox(height: 4),
+            if (alcanza)
+              Text('Después de este pedido te quedan ${pesos(saldo - total)}.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 14, color: verdeOscuro))
+            else ...[
+              Text('Te faltan ${pesos(total - saldo)} para este pedido.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 14, color: AppColors.rojo, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.verde),
+                onPressed: onCargar,
+                icon: const Icon(Icons.add_circle_outline),
+                label: const Text('Cargar créditos'),
+              ),
+            ],
+          ],
+        ],
+      ),
     );
   }
 }

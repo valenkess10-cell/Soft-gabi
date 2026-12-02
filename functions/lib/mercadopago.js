@@ -19,18 +19,22 @@ async function _pedirJson(fetchFn, url, opciones) {
  * Un solo ítem con el total recalculado (así lo que cobra MP siempre es
  * exactamente lo que dice el pedido).
  */
-async function crearPreferencia({ fetchFn = fetch, accessToken, pedidoId, numero, total, lineas, urlRetorno, urlNotificacion }) {
+async function crearPreferencia({
+  fetchFn = fetch, accessToken, pedidoId, numero, total, lineas, urlRetorno, urlNotificacion,
+  // Opcionales, para cobrar otra cosa que no sea un pedido (cargas de créditos).
+  titulo, referencia, venceEnHoras = 2,
+}) {
   const descripcion = lineas.map((l) => `${l.cantidad}x ${l.titulo}`).join(', ').slice(0, 250)
   const cuerpo = {
     items: [{
       id: pedidoId,
-      title: `Pedido MiCantina #${String(numero).padStart(3, '0')}`,
+      title: titulo ?? `Pedido MiCantina #${String(numero).padStart(3, '0')}`,
       description: descripcion,
       quantity: 1,
       currency_id: 'ARS',
       unit_price: total,
     }],
-    external_reference: pedidoId,
+    external_reference: referencia ?? pedidoId,
     notification_url: urlNotificacion,
     back_urls: {
       success: urlRetorno,
@@ -39,9 +43,10 @@ async function crearPreferencia({ fetchFn = fetch, accessToken, pedidoId, numero
     },
     auto_return: 'approved',
     statement_descriptor: 'MICANTINA',
-    // El link vence en 2 horas: un pedido de cantina no tiene sentido pagarlo al otro día.
+    // Un pedido vence en 2 horas (no tiene sentido pagarlo al otro día); una
+    // carga de créditos dura más, para que los papás la paguen con tiempo.
     expires: true,
-    expiration_date_to: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+    expiration_date_to: new Date(Date.now() + venceEnHoras * 60 * 60 * 1000).toISOString(),
   }
   const datos = await _pedirJson(fetchFn, `${API}/checkout/preferences`, {
     method: 'POST',

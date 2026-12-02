@@ -55,6 +55,35 @@ Future<void> abrirCarrito(BuildContext context) async {
     return;
   }
   if (!context.mounted) return;
+
+  // Créditos: el servidor descuenta el saldo y confirma el pedido.
+  if (pedido.esCreditos) {
+    try {
+      await cantina.pagarConCreditos(pedido.id);
+    } catch (e) {
+      if (!context.mounted) return;
+      Navigator.pop(context); // cierra el loading
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e is StateError
+            ? 'No se cobró el pedido: ${e.message}'
+            : 'No se pudo cobrar con créditos. Probá de nuevo.'),
+      ));
+      return;
+    }
+    pedido = Pedido(
+      id: pedido.id,
+      numero: pedido.numero,
+      fecha: pedido.fecha,
+      cliente: pedido.cliente,
+      uid: pedido.uid,
+      items: pedido.items,
+      total: pedido.total,
+      metodoPago: pedido.metodoPago,
+      horaRetiro: pedido.horaRetiro,
+      estadoPago: 'aprobado',
+    );
+    if (!context.mounted) return;
+  }
   Navigator.pop(context); // cierra el loading
 
   // Mercado Pago: se abre el link de pago y se espera la confirmación.

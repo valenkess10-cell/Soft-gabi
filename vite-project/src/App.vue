@@ -16,6 +16,7 @@ import ProductosAdminModal from './components/ProductosAdminModal.vue'
 import CombosAdminModal from './components/CombosAdminModal.vue'
 import PersonalizarModal from './components/PersonalizarModal.vue'
 import ComboCard from './components/ComboCard.vue'
+import CreditosModal from './components/CreditosModal.vue'
 import { useCantina } from './composables/useCantina.js'
 
 const {
@@ -43,6 +44,7 @@ const {
   confirmarPago,
   crearPagoMercadoPago,
   escucharPedido,
+  pagarConCreditos,
 } = useCantina()
 
 cargar()
@@ -56,6 +58,13 @@ const mostrarPago = ref(false)
 const mostrarTicket = ref(false)
 const mostrarProductosAdmin = ref(false)
 const mostrarCombosAdmin = ref(false)
+const mostrarCreditos = ref(false)
+const avisoCreditos = ref('')
+
+const abrirCreditos = () => {
+  avisoCreditos.value = ''
+  mostrarCreditos.value = true
+}
 const productoParaPersonalizar = ref(null)
 
 const ultimoTotal = ref(0)
@@ -189,6 +198,16 @@ const pagoExitoso = async (metodoPago, detalle) => {
   }
 
   ticket.errorPago = ''
+  if (metodoPago === 'creditos') {
+    try {
+      const { total } = await pagarConCreditos(pedido.id)
+      pedido.total = total
+      pedido.estadoPago = 'aprobado'
+    } catch (err) {
+      pedido.estadoPago = 'rechazado'
+      ticket.errorPago = err.message
+    }
+  }
   if (metodoPago === 'mercadopago') {
     try {
       await _irAMercadoPago(pedido.id)
@@ -220,6 +239,13 @@ const reiniciar = () => {
   mostrarTicket.value = false
   dejarDeEscucharPedido?.()
   dejarDeEscucharPedido = null
+}
+
+// Al volver de pagar una carga de créditos, la URL trae ?carga=ID.
+if (new URLSearchParams(window.location.search).get('carga')) {
+  window.history.replaceState({}, '', window.location.pathname)
+  avisoCreditos.value = 'Si el pago se aprobó, los créditos aparecen en tu saldo en unos segundos.'
+  mostrarCreditos.value = true
 }
 
 // Al volver de Mercado Pago, la URL trae ?pedido=ID: mostramos su ticket.
@@ -255,6 +281,7 @@ if (pedidoDeRetorno) {
         @cambiar-seccion="cambiarSeccion"
         @abrir-carrito="mostrarCarrito = true"
         @abrir-auth="mostrarAuth = true"
+        @abrir-creditos="abrirCreditos"
         @logout="logout"
       />
 
@@ -402,6 +429,15 @@ if (pedidoDeRetorno) {
         :error="errorPago"
         @cerrar="mostrarPago = false"
         @pago-exitoso="pagoExitoso"
+        @abrir-creditos="abrirCreditos"
+        @abrir-auth="mostrarAuth = true"
+      />
+
+      <CreditosModal
+        :mostrar="mostrarCreditos"
+        :aviso="avisoCreditos"
+        @cerrar="mostrarCreditos = false"
+        @abrir-auth="mostrarCreditos = false; mostrarAuth = true"
       />
 
       <TicketModal

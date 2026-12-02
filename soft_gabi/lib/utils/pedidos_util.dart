@@ -9,17 +9,27 @@ import 'dart:math';
 String normalizarMetodoPago(Object? valor) {
   final v = (valor ?? '').toString().toLowerCase();
   if (v.contains('mercado')) return 'mercadopago';
+  if (v.contains('credit') || v.contains('crédit')) return 'creditos';
   if (v.contains('transf')) return 'transferencia';
   if (v.contains('tarjeta')) return 'tarjeta';
   return 'efectivo';
 }
 
-const metodosPagoIds = ['transferencia', 'mercadopago', 'tarjeta', 'efectivo'];
+const metodosPagoIds = ['transferencia', 'mercadopago', 'tarjeta', 'efectivo', 'creditos'];
+
+/// Métodos que se cobran por la app (el servidor confirma el pago).
+const metodosConPagoOnline = {'mercadopago', 'creditos'};
+
+/// Montos sugeridos para cargar créditos (la carga va de $500 a $100.000).
+const cargasSugeridas = [1000, 2000, 5000, 10000];
+const cargaMinima = 500;
+const cargaMaxima = 100000;
 
 String nombreMetodoPago(String id) => switch (id) {
       'transferencia' => 'Transferencia',
       'mercadopago' => 'Mercado Pago',
       'tarjeta' => 'Tarjeta',
+      'creditos' => 'Créditos',
       _ => 'Efectivo',
     };
 

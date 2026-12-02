@@ -446,15 +446,17 @@ class Pedido {
         'transferencia' => 'Transferencia bancaria',
         'mercadopago' => 'Mercado Pago',
         'tarjeta' => 'Tarjeta de crédito/débito',
+        'creditos' => 'Créditos MiCantina',
         _ => 'Efectivo en caja',
       };
 
   bool get esMercadoPago => metodoPago == 'mercadopago';
+  bool get esCreditos => metodoPago == 'creditos';
   bool get pagoAprobado => estadoPago == 'aprobado';
 
-  /// Plata que realmente entró: un pedido de Mercado Pago cuenta solo si
-  /// el pago se acreditó.
-  bool get cuentaComoCobrado => !esMercadoPago || estadoPago == null || pagoAprobado;
+  /// Plata que realmente entró: un pedido pagado por la app (Mercado Pago o
+  /// créditos) cuenta solo si el pago se confirmó.
+  bool get cuentaComoCobrado => estadoPago == null || pagoAprobado;
 
   /// Campos para guardar en Firestore (sin el id: ese lo pone el documento).
   Map<String, dynamic> aCampos() => {
@@ -537,12 +539,19 @@ class Usuario {
   final String email;
   final String rol; // 'cliente' | 'vendedora' | 'master'
 
+  /// Saldo de créditos (la "plata de la app"). Solo lo cambia el servidor.
+  final int creditos;
+
   const Usuario({
     required this.uid,
     required this.nombre,
     required this.email,
     required this.rol,
+    this.creditos = 0,
   });
+
+  Usuario conCreditos(int nuevo) =>
+      Usuario(uid: uid, nombre: nombre, email: email, rol: rol, creditos: nuevo);
 
   bool get esVendedora => rol == 'vendedora';
   bool get esMaster => rol == 'master';
@@ -558,6 +567,68 @@ class Usuario {
       nombre: j['nombre'] as String? ?? '',
       email: j['email'] as String? ?? '',
       rol: j['rol'] as String? ?? 'cliente',
+      creditos: _entero(j['creditos']) ?? 0,
+    );
+  }
+}
+
+/// Un movimiento del historial de créditos (carga, compra o corrección).
+class MovimientoCredito {
+  final String id;
+  final String tipo; // 'carga' | 'compra' | 'ajuste'
+  final int monto; // positivo = entra, negativo = sale
+  final String detalle;
+  final String? por; // quién lo cargó (vendedora)
+  final DateTime fecha;
+
+  const MovimientoCredito({
+    required this.id,
+    required this.tipo,
+    required this.monto,
+    required this.detalle,
+    this.por,
+    required this.fecha,
+  });
+
+  factory MovimientoCredito.deDocumento(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final j = doc.data()!;
+    final fecha = j['fecha'];
+    return MovimientoCredito(
+      id: doc.id,
+      tipo: j['tipo'] as String? ?? 'ajuste',
+      monto: _entero(j['monto']) ?? 0,
+      detalle: j['detalle'] as String? ?? '',
+      por: (j['por'] as String?)?.isEmpty ?? true ? null : j['por'] as String,
+      fecha: fecha is Timestamp ? fecha.toDate() : DateTime.now(),
+    );
+  }
+}
+
+/// Un link de carga de créditos que pagan los papás.
+class CargaCredito {
+  final String id;
+  final int monto;
+  final String estado; // 'pendiente' | 'aprobado' | 'rechazado'
+  final String initPoint; // link de pago de Mercado Pago
+  final DateTime fecha;
+
+  const CargaCredito({
+    required this.id,
+    required this.monto,
+    required this.estado,
+    required this.initPoint,
+    required this.fecha,
+  });
+
+  factory CargaCredito.deDocumento(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final j = doc.data()!;
+    final fecha = j['fecha'];
+    return CargaCredito(
+      id: doc.id,
+      monto: _entero(j['monto']) ?? 0,
+      estado: j['estado'] as String? ?? 'pendiente',
+      initPoint: j['initPoint'] as String? ?? '',
+      fecha: fecha is Timestamp ? fecha.toDate() : DateTime.now(),
     );
   }
 }

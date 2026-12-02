@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { CreditCard, X, Smartphone, Wallet, Banknote, Store, Loader2, Clock, ShieldCheck } from 'lucide-vue-next'
+import { CreditCard, X, Smartphone, Wallet, Banknote, Store, Loader2, Clock, ShieldCheck, Coins } from 'lucide-vue-next'
 import { metodosPago, horariosDeRetiro } from '../data/pedidos.js'
+import { useCantina } from '../composables/useCantina.js'
 
 const props = defineProps({
   mostrar: Boolean,
@@ -11,9 +12,13 @@ const props = defineProps({
   error: { type: String, default: '' },
 })
 
-const emit = defineEmits(['cerrar', 'pago-exitoso'])
+const emit = defineEmits(['cerrar', 'pago-exitoso', 'abrir-creditos', 'abrir-auth'])
 
-const iconos = { transferencia: Smartphone, mercadopago: Wallet, tarjeta: CreditCard, efectivo: Banknote }
+const { usuario } = useCantina()
+const saldo = computed(() => Number(usuario.value?.creditos) || 0)
+const alcanzanCreditos = computed(() => !!usuario.value && saldo.value >= props.total)
+
+const iconos = { transferencia: Smartphone, mercadopago: Wallet, tarjeta: CreditCard, efectivo: Banknote, creditos: Coins }
 const metodos = metodosPago.map((m) => ({ ...m, icono: iconos[m.id] }))
 
 const tipoPago = ref('transferencia')
@@ -49,6 +54,7 @@ const vuelto = computed(() => {
 
 const confirmarPago = () => {
   errorEfectivo.value = ''
+  if (tipoPago.value === 'creditos' && !alcanzanCreditos.value) return
 
   if (tipoPago.value === 'efectivo') {
     const valor = Number(pagaCon.value)
@@ -69,6 +75,7 @@ const confirmarPago = () => {
 
 const textoBoton = computed(() => {
   if (props.procesando) return tipoPago.value === 'mercadopago' ? 'Abriendo Mercado Pago...' : 'Registrando Pedido...'
+  if (tipoPago.value === 'creditos') return 'Pagar con créditos'
   return tipoPago.value === 'mercadopago' ? 'Pagar con Mercado Pago' : 'Confirmar Pedido'
 })
 </script>
@@ -94,14 +101,17 @@ const textoBoton = computed(() => {
         </button>
       </div>
 
-      <!-- Selector de modalidad (4 métodos) -->
+      <!-- Selector de modalidad -->
       <div class="grid grid-cols-2 gap-2 my-4 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
         <button
-          v-for="m in metodos"
+          v-for="(m, i) in metodos"
           :key="m.id"
           @click="tipoPago = m.id"
           class="py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5"
-          :class="tipoPago === m.id ? 'bg-sb-red text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+          :class="[
+            tipoPago === m.id ? 'bg-sb-red text-white shadow-sm' : 'text-slate-600 hover:text-slate-900',
+            metodos.length % 2 && i === metodos.length - 1 ? 'col-span-2' : '',
+          ]"
         >
           <component :is="m.icono" :size="14" /> {{ m.nombre }}
         </button>
@@ -161,6 +171,26 @@ const textoBoton = computed(() => {
         </p>
       </div>
 
+      <!-- DETALLE: CRÉDITOS (la "plata de la app", ver functions/index.js) -->
+      <div v-else-if="tipoPago === 'creditos'" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center space-y-2">
+        <Coins :size="32" class="text-emerald-600 mx-auto" />
+        <template v-if="!usuario">
+          <h4 class="text-sm font-black text-emerald-950">Necesitás una cuenta</h4>
+          <p class="text-xs text-emerald-800 font-medium">Los créditos se guardan en tu cuenta. Creala gratis y pedile a tus papás que te carguen.</p>
+          <button @click="$emit('abrir-auth')" class="text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl cursor-pointer">Crear cuenta / Ingresar</button>
+        </template>
+        <template v-else>
+          <h4 class="text-sm font-black text-emerald-950">Tu saldo: ${{ saldo.toLocaleString('es-AR') }}</h4>
+          <p v-if="alcanzanCreditos" class="text-xs text-emerald-800 font-medium">
+            Después de este pedido te quedan <strong class="font-black">${{ (saldo - total).toLocaleString('es-AR') }}</strong>.
+          </p>
+          <template v-else>
+            <p class="text-xs font-bold text-sb-red">Te faltan ${{ (total - saldo).toLocaleString('es-AR') }} para este pedido.</p>
+            <button @click="$emit('abrir-creditos')" class="text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl cursor-pointer">Cargar créditos</button>
+          </template>
+        </template>
+      </div>
+
       <!-- DETALLE: EFECTIVO -->
       <div v-else class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-center space-y-3">
         <Store :size="32" class="text-amber-600 mx-auto" />
@@ -204,7 +234,7 @@ const textoBoton = computed(() => {
       <!-- Botón de Confirmación -->
       <button
         @click="confirmarPago"
-        :disabled="procesando"
+        :disabled="procesando || (tipoPago === 'creditos' && !alcanzanCreditos)"
         class="w-full mt-4 bg-sb-red hover:bg-red-700 active:scale-95 text-white font-black py-3.5 rounded-2xl text-xs shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
       >
         <Loader2 v-if="procesando" :size="16" class="animate-spin" />

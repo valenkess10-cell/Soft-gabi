@@ -11,11 +11,21 @@ export const metodosPago = [
   { id: 'mercadopago', nombre: 'Mercado Pago', etiqueta: 'Mercado Pago' },
   { id: 'tarjeta', nombre: 'Tarjeta', etiqueta: 'Tarjeta en caja' },
   { id: 'efectivo', nombre: 'Efectivo', etiqueta: 'Efectivo en caja' },
+  { id: 'creditos', nombre: 'Créditos', etiqueta: 'Créditos MiCantina' },
 ]
+
+// Métodos que se cobran por la app (el servidor confirma el pago).
+export const metodosConPagoOnline = ['mercadopago', 'creditos']
+
+// Montos sugeridos para cargar créditos (la carga va de $500 a $100.000).
+export const CARGAS_SUGERIDAS = [1000, 2000, 5000, 10000]
+export const CARGA_MINIMA = 500
+export const CARGA_MAXIMA = 100000
 
 export function normalizarMetodoPago(valor) {
   const v = String(valor ?? '').toLowerCase()
   if (v.includes('mercado')) return 'mercadopago'
+  if (v.includes('credit') || v.includes('crédit')) return 'creditos'
   if (v.includes('transf')) return 'transferencia'
   if (v.includes('tarjeta')) return 'tarjeta'
   return 'efectivo'

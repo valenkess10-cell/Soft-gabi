@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../models/producto.dart';
 import '../providers/cantina_scope.dart';
+import '../theme.dart';
+import '../utils/formato.dart';
 import 'auth_screen.dart';
 import 'carrito_screen.dart';
 import 'catalogo_screen.dart';
 import 'categoria_screen.dart';
+import 'creditos_screen.dart';
 import 'inicio_screen.dart';
 import 'ventas_screen.dart';
 
@@ -45,6 +48,21 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Image.asset('assets/images/logo-micantina.png', height: 36),
         actions: [
+          // Saldo de créditos: a un toque para ver el historial o cargar.
+          if (cantina.estaLogueado && !cantina.puedeVerVentas)
+            Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: ActionChip(
+                tooltip: 'Mis créditos',
+                avatar: const Text('🪙'),
+                label: Text(pesos(cantina.saldoCreditos),
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.verde)),
+                backgroundColor: AppColors.verdeClaro,
+                side: const BorderSide(color: Color(0xFFA7F3D0)),
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => const CreditosScreen())),
+              ),
+            ),
           _BotonCuenta(onIngresar: () => AuthScreen.mostrar(context)),
           IconButton(
             tooltip: 'Mi pedido',

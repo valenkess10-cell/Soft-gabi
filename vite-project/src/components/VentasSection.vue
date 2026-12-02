@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { Lock, ClipboardList, FolderOpen, ShoppingBasket, Users, Package, Search, Clock, X } from 'lucide-vue-next'
 import { metodosPago, etiquetaMetodoPago } from '../data/pedidos.js'
 import AnotadorPanel from './AnotadorPanel.vue'
+import CargarCreditosPanel from './CargarCreditosPanel.vue'
 
 const props = defineProps({
   pedidos: {
@@ -85,7 +86,9 @@ function limpiarFiltros() {
 }
 
 // Un pedido de Mercado Pago solo cuenta como plata recibida si se acreditó.
-const cuentaComoCobrado = (p) => p.metodoPago !== 'mercadopago' || !p.estadoPago || p.estadoPago === 'aprobado'
+// Un pedido pagado por la app (Mercado Pago o créditos) solo cuenta como
+// plata recibida si el pago se confirmó.
+const cuentaComoCobrado = (p) => !p.estadoPago || p.estadoPago === 'aprobado'
 
 const totalFiltrado = computed(() =>
   pedidosFiltrados.value.filter(cuentaComoCobrado).reduce((acc, p) => acc + (Number(p.total) || 0), 0)
@@ -108,7 +111,7 @@ const formatearFecha = (fecha) => {
 }
 
 const estadoPagoInfo = (p) => {
-  if (p.metodoPago !== 'mercadopago' || !p.estadoPago) return null
+  if (!p.estadoPago) return null
   if (p.estadoPago === 'aprobado') return { texto: 'Pagado ✓', clase: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
   if (p.estadoPago === 'rechazado') return { texto: 'Pago rechazado', clase: 'bg-red-50 text-sb-red border-red-200' }
   return { texto: 'Pago pendiente', clase: 'bg-sky-50 text-sky-700 border-sky-200' }
@@ -281,7 +284,10 @@ const estadoPagoInfo = (p) => {
 
       <!-- Anotador de la vendedora -->
       <div class="lg:sticky lg:top-24">
-        <AnotadorPanel />
+        <div class="space-y-8">
+          <CargarCreditosPanel />
+          <AnotadorPanel />
+        </div>
       </div>
     </div>
 

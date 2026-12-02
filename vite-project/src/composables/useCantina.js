@@ -29,11 +29,13 @@ import {
   serverTimestamp,
   Timestamp,
   addDoc,
+  where,
 } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
 import { auth, db, functions } from '../firebase.js'
 import { categorias, categoriasDeKiosco, productosSemilla } from '../data/catalogo.js'
 import {
+  metodosConPagoOnline,
   normalizarMetodoPago,
   etiquetaMetodoPago,
   claveDeLinea,
@@ -53,6 +55,8 @@ const usuario = ref(null) // { uid, nombre, email, rol }
 const productos = ref([])
 const combos = ref([]) // combos armados por la vendedora (colección `combos`)
 const notas = ref([]) // anotador de la vendedora (colección `notas`)
+const movimientosCreditos = ref([]) // historial de créditos del usuario logueado
+const cargasCreditos = ref([]) // links de carga pendientes/pagados del usuario
 const pedidos = ref([])
 const usuariosRegistrados = ref([])
 const carrito = ref([])
@@ -63,6 +67,9 @@ let desuscribirCombos = null
 let desuscribirPedidos = null
 let desuscribirUsuarios = null
 let desuscribirNotas = null
+let desuscribirMiUsuario = null
+let desuscribirMovimientos = null
+let desuscribirCargas = null
 let sembradoIntentado = false
 
 // ============ RELOJ / CORTE DE ALMUERZO ============
@@ -247,10 +254,60 @@ function pararEscuchasDeRol() {
   if (desuscribirPedidos) { desuscribirPedidos(); desuscribirPedidos = null }
   if (desuscribirUsuarios) { desuscribirUsuarios(); desuscribirUsuarios = null }
   if (desuscribirNotas) { desuscribirNotas(); desuscribirNotas = null }
+  if (desuscribirMiUsuario) { desuscribirMiUsuario(); desuscribirMiUsuario = null }
+  if (desuscribirMovimientos) { desuscribirMovimientos(); desuscribirMovimientos = null }
+  if (desuscribirCargas) { desuscribirCargas(); desuscribirCargas = null }
   pedidos.value = []
   usuariosRegistrados.value = []
   notas.value = []
+  movimientosCreditos.value = []
+  cargasCreditos.value = []
 }
+
+// ============ CRÉDITOS ============
+// El saldo vive en usuarios/{uid}.creditos y solo lo cambia el servidor
+// (functions/index.js). Acá lo escuchamos en vivo junto con el historial.
+const _aFecha = (f) => (f instanceof Timestamp ? f.toDate() : new Date())
+
+function _escucharMisCreditos(uid) {
+  desuscribirMiUsuario = onSnapshot(doc(db, 'usuarios', uid), (snap) => {
+    if (usuario.value?.uid === uid) usuario.value = { ...usuario.value, creditos: Number(snap.data()?.creditos) || 0 }
+  }, () => {})
+  // Sin orderBy en la consulta (evita tener que crear un índice): se ordena acá.
+  desuscribirMovimientos = onSnapshot(query(collection(db, 'creditosMovimientos'), where('uid', '==', uid)), (snap) => {
+    movimientosCreditos.value = snap.docs
+      .map((d) => ({ id: d.id, ...d.data(), fecha: _aFecha(d.data().fecha) }))
+      .sort((a, b) => b.fecha - a.fecha)
+  }, () => {})
+  desuscribirCargas = onSnapshot(query(collection(db, 'cargasCreditos'), where('uid', '==', uid)), (snap) => {
+    cargasCreditos.value = snap.docs
+      .map((d) => ({ id: d.id, ...d.data(), fecha: _aFecha(d.data().fecha) }))
+      .sort((a, b) => b.fecha - a.fecha)
+  }, () => {})
+}
+
+async function _llamar(nombre, datos) {
+  try {
+    const { data } = await httpsCallable(functions, nombre)(datos)
+    return data
+  } catch (err) {
+    console.error(`Error en ${nombre}:`, err)
+    // Los errores "esperables" (saldo insuficiente, monto inválido) traen un
+    // mensaje claro del servidor; los demás, uno genérico.
+    const claro = ['functions/failed-precondition', 'functions/permission-denied', 'functions/unauthenticated', 'functions/invalid-argument']
+    throw new Error(claro.includes(err.code) ? err.message : 'No se pudo conectar con el servidor. Probá de nuevo en un rato.')
+  }
+}
+
+// Paga con créditos un pedido ya creado. Devuelve { saldo, total }.
+const pagarConCreditos = (pedidoId) => _llamar('pagarConCreditos', { pedidoId })
+
+// Crea el link de Mercado Pago para que los papás carguen créditos.
+// Devuelve { cargaId, initPoint, monto }.
+const crearCargaCreditos = (monto) => _llamar('crearCargaCreditos', { monto })
+
+// La vendedora suma (o resta, con monto negativo) créditos a un alumno.
+const ajustarCreditos = (uid, monto, nota) => _llamar('ajustarCreditos', { uid, monto, nota })
 
 async function _aplicarUsuario(fbUser) {
   const refUsuario = doc(db, 'usuarios', fbUser.uid)
@@ -266,9 +323,16 @@ async function _aplicarUsuario(fbUser) {
     await setDoc(refUsuario, datos)
   }
 
-  usuario.value = { uid: fbUser.uid, nombre: datos.nombre, email: datos.email, rol: datos.rol }
+  usuario.value = {
+    uid: fbUser.uid,
+    nombre: datos.nombre,
+    email: datos.email,
+    rol: datos.rol,
+    creditos: Number(datos.creditos) || 0,
+  }
 
   pararEscuchasDeRol()
+  _escucharMisCreditos(fbUser.uid)
 
   if (datos.rol === 'vendedora' || datos.rol === 'master') {
     _escucharPedidos()
@@ -278,7 +342,8 @@ async function _aplicarUsuario(fbUser) {
       _sembrarProductosSiHaceFalta()
     }
   }
-  if (datos.rol === 'master') {
+  // La vendedora también necesita la lista de cuentas para cargar créditos.
+  if (datos.rol === 'vendedora' || datos.rol === 'master') {
     _escucharUsuarios()
   }
 }
@@ -484,9 +549,9 @@ async function confirmarPago(metodoPago, detalle) {
       vuelto: detalle?.vuelto ?? null,
       // null = "lo antes posible"; si no, "HH:MM" de hoy.
       horaRetiro: detalle?.horaRetiro ?? null,
-      // Solo Mercado Pago se cobra online: queda "pendiente" hasta que el
-      // servidor (functions/index.js) recibe la confirmación del pago.
-      estadoPago: metodo === 'mercadopago' ? 'pendiente' : null,
+      // Mercado Pago y créditos se cobran por la app: quedan "pendiente"
+      // hasta que el servidor (functions/index.js) confirma el pago.
+      estadoPago: metodosConPagoOnline.includes(metodo) ? 'pendiente' : null,
       calificacion: null,
       comentario: null,
     })
@@ -644,6 +709,11 @@ export function useCantina() {
     confirmarPago,
     crearPagoMercadoPago,
     escucharPedido,
+    movimientosCreditos,
+    cargasCreditos,
+    pagarConCreditos,
+    crearCargaCreditos,
+    ajustarCreditos,
     calificarPedido,
     agregarProducto,
     editarProducto,

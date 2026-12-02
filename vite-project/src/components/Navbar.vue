@@ -1,5 +1,5 @@
 <script setup>
-import { ClipboardList, User, ShoppingCart } from 'lucide-vue-next'
+import { ClipboardList, User, ShoppingCart, Coins } from 'lucide-vue-next'
 
 defineProps({
   cantidadCarrito: Number,
@@ -9,7 +9,7 @@ defineProps({
   etiquetaRol: String
 })
 
-defineEmits(['cambiar-seccion', 'abrir-carrito', 'abrir-auth', 'logout'])
+defineEmits(['cambiar-seccion', 'abrir-carrito', 'abrir-auth', 'abrir-creditos', 'logout'])
 </script>
 
 <template>
@@ -104,6 +104,15 @@ defineEmits(['cambiar-seccion', 'abrir-carrito', 'abrir-auth', 'logout'])
         class="text-sm font-semibold text-slate-700 hover:text-sb-red transition-colors cursor-pointer hidden sm:inline"
       >
         Ingresar / Registrarse
+      </button>
+
+      <button
+        v-if="usuario && !esVendedoraOMaster"
+        @click="$emit('abrir-creditos')"
+        class="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 px-3 py-2 rounded-full font-black text-sm transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+        title="Mis créditos"
+      >
+        <Coins :size="16" /> ${{ Number(usuario.creditos || 0).toLocaleString('es-AR') }}
       </button>
 
       <button

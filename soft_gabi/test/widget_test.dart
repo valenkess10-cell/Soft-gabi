@@ -93,6 +93,7 @@ void main() {
       expect(normalizarMetodoPago('Transferencia bancaria'), 'transferencia');
       expect(normalizarMetodoPago('Tarjeta en caja'), 'tarjeta');
       expect(normalizarMetodoPago('mercadopago'), 'mercadopago');
+      expect(normalizarMetodoPago('Créditos MiCantina'), 'creditos');
     });
 
     test('el filtro Sin TACC solo devuelve productos aptos', () {

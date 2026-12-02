@@ -42,10 +42,13 @@ service cloud.firestore {
     // --- usuarios/{uid}: nombre, email y rol de cada cuenta ---
     match /usuarios/{uid} {
       // Cada quien puede crear y leer SU PROPIO perfil (así entra a la app).
-      allow create: if esUsuarioAutenticado() && request.auth.uid == uid;
+      // Nadie puede crearse con créditos: el saldo solo lo pone el servidor.
+      allow create: if esUsuarioAutenticado() && request.auth.uid == uid &&
+        !('creditos' in request.resource.data);
       allow get: if esUsuarioAutenticado() && request.auth.uid == uid;
-      // Solo la cuenta master puede listar TODOS los usuarios (Panel de Ventas).
-      allow list: if esMaster();
+      // La vendedora y la cuenta master pueden listar los usuarios (para ver
+      // las cuentas y cargarles créditos).
+      allow list: if esVendedoraOMaster();
       // Nadie edita o borra perfiles ajenos desde la app.
       allow update, delete: if false;
     }
@@ -68,6 +71,21 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['calificacion', 'comentario']);
       allow delete: if false;
+    }
+
+    // --- creditosMovimientos/{id}: historial de créditos (cargas y compras) ---
+    // Solo lo escribe el servidor (functions/). Cada alumno ve el suyo.
+    match /creditosMovimientos/{id} {
+      allow read: if esUsuarioAutenticado() &&
+        (resource.data.uid == request.auth.uid || esVendedoraOMaster());
+      allow write: if false;
+    }
+
+    // --- cargasCreditos/{id}: links de carga que pagan los papás ---
+    match /cargasCreditos/{id} {
+      allow read: if esUsuarioAutenticado() &&
+        (resource.data.uid == request.auth.uid || esVendedoraOMaster());
+      allow write: if false;
     }
 
     // --- contadores/turnos: un solo documento con el último número del día ---

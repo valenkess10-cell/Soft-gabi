@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/catalogo.dart' as catalogo;
 import '../models/producto.dart';
+import '../utils/pedidos_util.dart';
 
 /// Estado global de la app: carrito, sesión, pedidos y filtro del menú.
 ///
@@ -52,6 +53,11 @@ class CantinaProvider extends ChangeNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subProductos;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subCombos;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subNotas;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _subMiUsuario;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subMovimientos;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subCargas;
+  List<MovimientoCredito> _movimientos = [];
+  List<CargaCredito> _cargas = [];
 
   List<Pedido> _pedidos = []; // el más reciente primero
   List<Usuario> _usuariosRegistrados = [];
@@ -175,12 +181,22 @@ class CantinaProvider extends ChangeNotifier {
     _subUsuarios?.cancel();
     _subPedidos?.cancel();
     _subNotas?.cancel();
+    _subMiUsuario?.cancel();
+    _subMovimientos?.cancel();
+    _subCargas?.cancel();
     _subUsuarios = null;
     _subPedidos = null;
     _subNotas = null;
+    _subMiUsuario = null;
+    _subMovimientos = null;
+    _subCargas = null;
     _usuariosRegistrados = [];
     _pedidos = [];
     _notas = [];
+    _movimientos = [];
+    _cargas = [];
+
+    if (nuevo != null) _escucharMisCreditos(nuevo.uid);
 
     // Solo quien ve el Panel de Ventas necesita escuchar TODOS los pedidos
     // (las reglas de Firestore además lo exigen: un cliente común no puede
@@ -188,7 +204,8 @@ class CantinaProvider extends ChangeNotifier {
     if (puedeVerVentas) {
       _escucharPedidos();
       _escucharNotas();
-      if (esMaster) _escucharUsuarios();
+      // La vendedora también necesita la lista de cuentas para cargar créditos.
+      _escucharUsuarios();
       // Sin "await": no hace falta bloquear el login para esto, y el
       // listener de productos ya activo recoge el resultado solo.
       _sembrarProductosSiHaceFalta();
@@ -222,6 +239,36 @@ class CantinaProvider extends ChangeNotifier {
     }, onError: (Object e) => debugPrint('No se pudo leer el anotador: $e'));
   }
 
+  /// Saldo en vivo (usuarios/{uid}.creditos), historial y links de carga.
+  /// Las consultas no usan orderBy para no necesitar índices: se ordena acá.
+  void _escucharMisCreditos(String uid) {
+    _subMiUsuario = _colUsuarios.doc(uid).snapshots().listen((doc) {
+      final saldo = (doc.data()?['creditos'] as num?)?.toInt() ?? 0;
+      if (_usuario?.uid == uid && _usuario!.creditos != saldo) {
+        _usuario = _usuario!.conCreditos(saldo);
+        notifyListeners();
+      }
+    }, onError: (Object e) => debugPrint('No se pudo leer el saldo: $e'));
+    _subMovimientos = _db
+        .collection('creditosMovimientos')
+        .where('uid', isEqualTo: uid)
+        .snapshots()
+        .listen((snap) {
+      _movimientos = snap.docs.map(MovimientoCredito.deDocumento).toList()
+        ..sort((a, b) => b.fecha.compareTo(a.fecha));
+      notifyListeners();
+    }, onError: (Object e) => debugPrint('No se pudo leer el historial de créditos: $e'));
+    _subCargas = _db
+        .collection('cargasCreditos')
+        .where('uid', isEqualTo: uid)
+        .snapshots()
+        .listen((snap) {
+      _cargas = snap.docs.map(CargaCredito.deDocumento).toList()
+        ..sort((a, b) => b.fecha.compareTo(a.fecha));
+      notifyListeners();
+    }, onError: (Object e) => debugPrint('No se pudieron leer las cargas: $e'));
+  }
+
   void _escucharUsuarios() {
     _subUsuarios = _colUsuarios.snapshots().listen((snap) {
       _usuariosRegistrados = snap.docs.map(Usuario.deDocumento).toList();
@@ -237,6 +284,9 @@ class CantinaProvider extends ChangeNotifier {
     _subProductos?.cancel();
     _subCombos?.cancel();
     _subNotas?.cancel();
+    _subMiUsuario?.cancel();
+    _subMovimientos?.cancel();
+    _subCargas?.cancel();
     super.dispose();
   }
 
@@ -245,6 +295,9 @@ class CantinaProvider extends ChangeNotifier {
   Usuario? get usuario => _usuario;
   bool get esVendedora => _usuario?.esVendedora ?? false;
   bool get esMaster => _usuario?.esMaster ?? false;
+
+  /// Hay una cuenta real (no invitado): solo así se pueden tener créditos.
+  bool get estaLogueado => _usuario != null;
 
   /// La vendedora y la cuenta master comparten el Panel de Ventas;
   /// la master además ve la lista de usuarios registrados.
@@ -654,7 +707,7 @@ class CantinaProvider extends ChangeNotifier {
           total: total,
           metodoPago: metodoPago,
           horaRetiro: horaRetiro,
-          estadoPago: metodoPago == 'mercadopago' ? 'pendiente' : null,
+          estadoPago: metodosConPagoOnline.contains(metodoPago) ? 'pendiente' : null,
           pagaCon: esEfectivo ? pagaCon : null,
           vuelto: esEfectivo && pagaCon != null ? pagaCon - total : null,
         );
@@ -688,6 +741,49 @@ class CantinaProvider extends ChangeNotifier {
     final url = datos is Map ? datos['initPoint'] : null;
     if (url is! String || url.isEmpty) throw StateError('Mercado Pago no devolvió el link');
     return url;
+  }
+
+  // ------------------------------------------------------------- créditos
+  int get saldoCreditos => _usuario?.creditos ?? 0;
+  List<MovimientoCredito> get movimientosCreditos => List.unmodifiable(_movimientos);
+  List<CargaCredito> get cargasPendientes =>
+      _cargas.where((c) => c.estado == 'pendiente').toList();
+
+  Future<Map<Object?, Object?>> _llamar(String nombre, Map<String, Object?> datos) async {
+    try {
+      final r = await _functions.httpsCallable(nombre).call(datos);
+      final d = r.data;
+      return d is Map ? d : const {};
+    } on FirebaseFunctionsException catch (e) {
+      // Los errores "esperables" (saldo insuficiente, monto inválido) traen
+      // un mensaje claro del servidor; los demás, uno genérico.
+      const claros = {'failed-precondition', 'permission-denied', 'unauthenticated', 'invalid-argument'};
+      throw StateError(claros.contains(e.code)
+          ? (e.message ?? 'No se pudo completar')
+          : 'No se pudo conectar con el servidor. Probá de nuevo en un rato.');
+    }
+  }
+
+  /// Paga con créditos un pedido ya creado. Devuelve el total cobrado.
+  /// Si no alcanza, el servidor deja el pedido rechazado y tira el motivo.
+  Future<int> pagarConCreditos(String pedidoId) async {
+    final d = await _llamar('pagarConCreditos', {'pedidoId': pedidoId});
+    return (d['total'] as num?)?.toInt() ?? 0;
+  }
+
+  /// Crea el link de Mercado Pago para que los papás carguen [monto].
+  Future<String> crearCargaCreditos(int monto) async {
+    final d = await _llamar('crearCargaCreditos', {'monto': monto});
+    final link = d['initPoint'];
+    if (link is! String || link.isEmpty) throw StateError('Mercado Pago no devolvió el link');
+    return link;
+  }
+
+  /// La vendedora suma (o resta, con monto negativo) créditos a un alumno.
+  /// Devuelve el saldo nuevo.
+  Future<int> ajustarCreditos(String uid, int monto, String nota) async {
+    final d = await _llamar('ajustarCreditos', {'uid': uid, 'monto': monto, 'nota': nota});
+    return (d['saldo'] as num?)?.toInt() ?? 0;
   }
 
   /// Sigue en vivo un pedido puntual (para ver cuándo se acredita el pago).

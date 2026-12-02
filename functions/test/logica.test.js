@@ -94,3 +94,37 @@ test('un error de MP se informa con el mensaje que devolvió', async () => {
     /401: invalid access token/,
   )
 })
+
+const { validarMontoCarga, aplicarAjuste, aplicarCompra, ErrorDeCreditos } = require('../lib/creditos')
+
+test('créditos: cargas, ajustes y compras', () => {
+  assert.equal(validarMontoCarga(2000), 2000)
+  assert.throws(() => validarMontoCarga(100), ErrorDeCreditos)
+  assert.throws(() => validarMontoCarga(250000), ErrorDeCreditos)
+  assert.throws(() => validarMontoCarga(1500.5), ErrorDeCreditos)
+
+  assert.equal(aplicarAjuste(1000, 500), 1500)
+  assert.equal(aplicarAjuste(1000, -1000), 0)
+  assert.throws(() => aplicarAjuste(1000, -1001), ErrorDeCreditos)
+  assert.throws(() => aplicarAjuste(1000, 0), ErrorDeCreditos)
+  assert.equal(aplicarAjuste(undefined, 300), 300)
+
+  assert.equal(aplicarCompra(5000, 3200), 1800)
+  assert.equal(aplicarCompra(3200, 3200), 0)
+  assert.throws(() => aplicarCompra(3000, 3200), /No te alcanzan/)
+  assert.throws(() => aplicarCompra(3000, 0), ErrorDeCreditos)
+})
+
+test('la preferencia de una carga usa su propia referencia y título', async () => {
+  let cuerpo
+  const fetchFalso = async (url, o) => { cuerpo = JSON.parse(o.body); return { ok: true, status: 201, text: async () => '{"id":"p","init_point":"u"}' } }
+  await crearPreferencia({
+    fetchFn: fetchFalso, accessToken: 't', pedidoId: 'c1', numero: 0, total: 3000,
+    lineas: [{ titulo: 'Créditos', cantidad: 1 }], urlRetorno: 'r', urlNotificacion: 'n',
+    titulo: 'Carga de créditos MiCantina', referencia: 'carga:c1', venceEnHoras: 48,
+  })
+  assert.equal(cuerpo.external_reference, 'carga:c1')
+  assert.equal(cuerpo.items[0].title, 'Carga de créditos MiCantina')
+  const horas = (new Date(cuerpo.expiration_date_to) - Date.now()) / 3600000
+  assert.ok(horas > 47 && horas <= 48)
+})

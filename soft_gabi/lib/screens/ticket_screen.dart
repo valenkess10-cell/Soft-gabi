@@ -17,8 +17,8 @@ class TicketScreen extends StatelessWidget {
     final efectivo = pedido.metodoPago == 'efectivo';
     final textoTotal = efectivo
         ? 'Total a pagar al retirar: ${pesos(pedido.total)}'
-        : pedido.esMercadoPago && !pedido.pagoAprobado
-            ? 'Pago con Mercado Pago pendiente: ${pesos(pedido.total)}'
+        : (pedido.esMercadoPago || pedido.esCreditos) && !pedido.pagoAprobado
+            ? 'Pago con ${pedido.metodoPagoLabel} pendiente: ${pesos(pedido.total)}'
             : 'Total abonado con ${pedido.metodoPagoLabel}: ${pesos(pedido.total)}';
 
     return Dialog(

@@ -37,3 +37,11 @@ Hacé un pedido eligiendo Mercado Pago. Al pagar, en el Panel de Ventas el pedid
 - `webhookMercadoPago` (la llama Mercado Pago): consulta el pago a la API de Mercado Pago y,
   si está aprobado por el monto completo, marca `estadoPago: 'aprobado'` en el pedido.
 - Si la web no está en `https://micantina-ef6be.web.app`, cambiá `URL_WEB` al desplegar.
+
+## Créditos (la "plata de la app")
+- `pagarConCreditos`: paga un pedido con el saldo del alumno (recalcula el total y descuenta).
+- `crearCargaCreditos`: arma un link de Mercado Pago para que los papás carguen créditos
+  (pueden pagar con su cuenta o con tarjeta). El webhook acredita el saldo cuando se aprueba.
+- `ajustarCreditos`: la vendedora suma o descuenta créditos a mano (pagos en efectivo).
+El saldo está en `usuarios/{uid}.creditos` y solo lo cambian estas funciones; el historial
+queda en `creditosMovimientos`. Se publican con el mismo `firebase deploy --only functions,firestore:rules`.

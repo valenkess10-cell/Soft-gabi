@@ -18,12 +18,19 @@ const props = defineProps({
 defineEmits(['cerrar', 'reintentar-pago'])
 
 const esMercadoPago = computed(() => props.metodoPago === 'mercadopago')
-const pendiente = computed(() => esMercadoPago.value && props.estadoPago === 'pendiente')
+const esCreditos = computed(() => props.metodoPago === 'creditos')
+const pagoOnline = computed(() => esMercadoPago.value || esCreditos.value)
+const pendiente = computed(() => pagoOnline.value && props.estadoPago === 'pendiente' && !props.errorPago)
 const rechazado = computed(() =>
-  esMercadoPago.value && props.estadoPago !== 'aprobado' && (props.estadoPago === 'rechazado' || !!props.errorPago),
+  pagoOnline.value && props.estadoPago !== 'aprobado' && (props.estadoPago === 'rechazado' || !!props.errorPago),
 )
 
 const textoTotal = computed(() => {
+  if (esCreditos.value) {
+    if (props.estadoPago === 'aprobado') return 'Pagado con créditos'
+    if (rechazado.value) return 'No se cobró'
+    return 'Cobrando con créditos…'
+  }
   if (esMercadoPago.value) {
     if (props.estadoPago === 'aprobado') return 'Pagado con Mercado Pago'
     if (rechazado.value) return 'Pago rechazado o cancelado'
@@ -85,7 +92,7 @@ const textoTotal = computed(() => {
       </p>
 
       <button
-        v-if="rechazado"
+        v-if="rechazado && esMercadoPago"
         @click="$emit('reintentar-pago')"
         :disabled="reintentando"
         class="w-full mb-3 bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-black py-3.5 rounded-2xl text-xs shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"

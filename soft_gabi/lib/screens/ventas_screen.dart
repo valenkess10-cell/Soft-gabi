@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../utils/formato.dart';
 import '../utils/pedidos_util.dart';
 import 'anotador_screen.dart';
+import 'cargar_creditos_screen.dart';
 import 'combos_admin_screen.dart';
 import 'productos_admin_screen.dart';
 
@@ -204,6 +205,12 @@ class _VentasScreenState extends State<VentasScreen> {
           titulo: 'Mis combos',
           subtitulo: 'Armá combos con precio especial',
           destino: const CombosAdminScreen(),
+        ),
+        _accesoPanel(
+          icono: Icons.savings_outlined,
+          titulo: 'Cargar créditos',
+          subtitulo: 'Cuando los papás pagan en efectivo',
+          destino: const CargarCreditosScreen(),
         ),
         _accesoPanel(
           icono: Icons.edit_note,
@@ -416,7 +423,7 @@ class _PedidoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final estado = pedido.esMercadoPago ? pedido.estadoPago : null;
+    final estado = pedido.estadoPago;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
@@ -500,6 +507,7 @@ class _PedidoTile extends StatelessWidget {
                     'transferencia' => '🏦 Transf.',
                     'mercadopago' => '💙 MP',
                     'tarjeta' => '💳 Tarjeta',
+                    'creditos' => '🪙 Créditos',
                     _ => '💵 Efectivo',
                   },
                   AppColors.fondo,
