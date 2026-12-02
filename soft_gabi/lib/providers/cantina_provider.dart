@@ -556,6 +556,11 @@ class CantinaProvider extends ChangeNotifier {
   // ------------------------------------------------------------ carrito
   List<ItemCarrito> get carrito => List.unmodifiable(_carrito);
   int get totalCarrito => _carrito.fold(0, (s, i) => s + i.subtotal);
+
+  void vaciarCarrito() {
+    _carrito.clear();
+    notifyListeners();
+  }
   int get cantidadTotal => _carrito.fold(0, (s, i) => s + i.cantidad);
 
   void _sumarLinea(ItemCarrito nueva) {
