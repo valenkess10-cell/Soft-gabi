@@ -83,9 +83,9 @@ const textoBoton = computed(() => {
 <template>
   <div
     v-if="mostrar"
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+    class="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-xs transition-opacity"
   >
-    <div class="bg-white rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-6 border border-slate-200 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+    <div class="hoja-movil bg-white rounded-t-3xl sm:rounded-3xl sm:max-w-md w-full max-h-[94dvh] overflow-y-auto p-5 sm:p-6 border border-slate-200 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6">
 
       <!-- Header -->
       <div class="flex justify-between items-center pb-4 border-b border-slate-100">

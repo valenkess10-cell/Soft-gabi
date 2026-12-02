@@ -468,6 +468,8 @@ if (pedidoDeRetorno) {
         :mostrar="mostrarCombosAdmin"
         @cerrar="mostrarCombosAdmin = false"
       />
+      <!-- Lugar para la barra de pestañas de abajo en el celular -->
+      <div class="espacio-tabbar md:hidden" aria-hidden="true"></div>
     </template>
 
   </div>

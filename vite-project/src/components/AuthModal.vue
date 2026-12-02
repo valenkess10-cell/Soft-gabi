@@ -56,11 +56,11 @@ const handleSubmit = async () => {
 </script>
 
 <template>
-  <div v-if="mostrar" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+  <div v-if="mostrar" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
     <div @click="$emit('cerrar')" class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
 
-    <div class="relative bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full shadow-2xl z-10 border border-slate-200">
-      <button @click="$emit('cerrar')" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 font-bold"><X :size="16" /></button>
+    <div class="hoja-movil relative bg-white rounded-t-3xl sm:rounded-3xl p-6 sm:p-8 sm:max-w-sm w-full max-h-[94dvh] overflow-y-auto shadow-2xl z-10 border border-slate-200 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-8">
+      <button @click="$emit('cerrar')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center" aria-label="Cerrar"><X :size="18" /></button>
 
       <div class="text-center mb-6">
         <h3 class="text-2xl font-black text-slate-900">{{ esLogin ? 'Iniciá Sesión' : 'Creá tu Cuenta' }}</h3>

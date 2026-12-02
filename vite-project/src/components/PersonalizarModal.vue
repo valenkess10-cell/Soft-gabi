@@ -38,7 +38,7 @@ function confirmar() {
 
 <template>
   <div v-if="producto" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-xs">
-    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col border border-slate-200 shadow-2xl">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl hoja-movil max-h-[94dvh] flex flex-col pb-seguro sm:pb-0 border border-slate-200 shadow-2xl">
       <div class="relative shrink-0">
         <img v-if="resolverImagenUrl(producto)" :src="resolverImagenUrl(producto)" :alt="producto.nombre" class="w-full h-36 object-cover rounded-t-3xl" />
         <button

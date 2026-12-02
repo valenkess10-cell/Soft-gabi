@@ -18,3 +18,57 @@ body {
   margin: 0;
   padding: 0;
 }
+/* ================= CELULARES / iPHONE ================= */
+html {
+  /* Evita que iOS agrande solo la letra al girar el celular. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  /* Sin el "rebote" que deja ver un fondo blanco arriba y abajo en iOS. */
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* En iPhone, si un campo tiene letra menor a 16px, Safari hace zoom solo al
+   tocarlo y la página queda corrida. En pantallas chicas los forzamos a 16px. */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Espacio para la barra de abajo del iPhone (la rayita de inicio). */
+.pb-seguro {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.pt-seguro {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Lugar que deja libre el contenido para la barra de pestañas de abajo. */
+.espacio-tabbar {
+  height: calc(4.5rem + env(safe-area-inset-bottom));
+}
+
+/* Ventanas tipo "hoja" que suben desde abajo en el celular. */
+@keyframes subir-hoja {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@media (max-width: 639px) {
+  .hoja-movil {
+    animation: subir-hoja 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
+
+/* Barras de scroll horizontales sin la barrita visible. */
+.sin-scrollbar {
+  scrollbar-width: none;
+}
+.sin-scrollbar::-webkit-scrollbar {
+  display: none;
+}

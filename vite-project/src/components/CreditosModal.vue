@@ -76,7 +76,7 @@ async function copiar(link, id) {
 
 <template>
   <div v-if="mostrar" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-xs">
-    <div class="bg-slate-50 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+    <div class="bg-slate-50 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl hoja-movil max-h-[94dvh] flex flex-col pb-seguro sm:pb-0 shadow-2xl overflow-hidden">
 
       <!-- Encabezado con saldo -->
       <div class="bg-emerald-600 text-white p-6 relative shrink-0">

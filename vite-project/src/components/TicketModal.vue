@@ -42,12 +42,12 @@ const textoTotal = computed(() => {
 </script>
 
 <template>
-  <div v-if="mostrar" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+  <div v-if="mostrar" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
     <!-- Fondo oscuro -->
     <div @click="$emit('cerrar')" class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
 
     <!-- Ticket Content -->
-    <div class="relative bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full max-h-[92vh] overflow-y-auto shadow-2xl z-10 border border-slate-200 text-center">
+    <div class="hoja-movil relative bg-white rounded-t-3xl sm:rounded-3xl p-6 sm:p-8 sm:max-w-sm w-full max-h-[94dvh] overflow-y-auto shadow-2xl z-10 border border-slate-200 text-center pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-8">
 
       <!-- Icono de estado -->
       <div

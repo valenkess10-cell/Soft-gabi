@@ -121,8 +121,8 @@ async function alternarActivo(combo) {
 </script>
 
 <template>
-  <div v-if="mostrar" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col border border-slate-200 shadow-2xl">
+  <div v-if="mostrar" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="hoja-movil bg-white rounded-t-3xl sm:rounded-3xl max-w-4xl w-full h-[94dvh] sm:h-auto sm:max-h-[90vh] overflow-hidden flex flex-col border border-slate-200 shadow-2xl pb-seguro sm:pb-0">
 
       <div class="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50 shrink-0">
         <h3 class="text-lg font-black text-slate-900 flex items-center gap-2"><Package :size="18" /> Mis combos</h3>
