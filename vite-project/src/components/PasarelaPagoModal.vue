@@ -188,14 +188,14 @@ const textoBoton = computed(() => {
       <!-- Hora de retiro -->
       <div class="mt-4">
         <label class="block text-xs font-black text-slate-700 mb-1.5 flex items-center gap-1.5">
-          <Clock :size="14" /> ¿A qué hora lo retirás?
+          <Clock :size="14" /> ¿Cuándo lo retirás?
         </label>
         <select
           v-model="horaRetiro"
           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-sb-red"
         >
           <option value="">Lo antes posible</option>
-          <option v-for="h in horarios" :key="h" :value="h">Hoy a las {{ h }}</option>
+          <option v-for="h in horarios" :key="h" :value="h">{{ h }}</option>
         </select>
       </div>
 

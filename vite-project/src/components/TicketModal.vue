@@ -67,7 +67,7 @@ const textoTotal = computed(() => {
 
       <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-3 mb-6 text-sm font-black flex items-center justify-center gap-2">
         <Clock :size="16" />
-        {{ horaRetiro ? `Retirás hoy a las ${horaRetiro}` : 'Lo preparamos lo antes posible' }}
+        {{ horaRetiro ? `Retirás en el ${horaRetiro}` : 'Lo preparamos lo antes posible' }}
       </div>
 
       <!-- QR del pedido -->

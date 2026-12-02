@@ -183,13 +183,13 @@ class _PagoScreenState extends State<PagoScreen> {
             DropdownButtonFormField<String?>(
               value: _horaRetiro,
               decoration: const InputDecoration(
-                labelText: '¿A qué hora lo retirás?',
+                labelText: '¿Cuándo lo retirás?',
                 prefixIcon: Icon(Icons.schedule),
               ),
               items: [
                 const DropdownMenuItem<String?>(value: null, child: Text('Lo antes posible')),
                 for (final h in _horarios)
-                  DropdownMenuItem<String?>(value: h, child: Text('Hoy a las $h')),
+                  DropdownMenuItem<String?>(value: h, child: Text(h)),
               ],
               onChanged: (v) => setState(() => _horaRetiro = v),
             ),

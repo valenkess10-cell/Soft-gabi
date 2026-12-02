@@ -77,10 +77,15 @@ void main() {
       expect(c.carrito.first.aItemPedido().detalle, hasLength(2));
     });
 
-    test('los horarios de retiro respetan la anticipación y el cierre', () {
-      expect(horariosDeRetiro(DateTime(2026, 1, 1, 10, 0)).first, '10:30');
-      expect(horariosDeRetiro(DateTime(2026, 1, 1, 6, 0)).first, horaRetiroDesde);
-      expect(horariosDeRetiro(DateTime(2026, 1, 1, 17, 50)), isEmpty);
+    test('los recreos que ya terminaron no se ofrecen', () {
+      expect(horariosDeRetiro(DateTime(2026, 1, 1, 8, 0)), [
+        '1er recreo (9:20 a 9:35)',
+        '2do recreo (10:55 a 11:10)',
+        '3er recreo (12:30 a 12:40)',
+        'Almuerzo',
+      ]);
+      expect(horariosDeRetiro(DateTime(2026, 1, 1, 10, 0)).first, '2do recreo (10:55 a 11:10)');
+      expect(horariosDeRetiro(DateTime(2026, 1, 1, 17, 0)), ['Almuerzo']);
     });
 
     test('los pedidos viejos de la web se leen con el id del método de pago', () {

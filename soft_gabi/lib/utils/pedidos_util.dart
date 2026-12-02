@@ -24,28 +24,33 @@ String nombreMetodoPago(String id) => switch (id) {
     };
 
 // ------------------------------------------------------- horario de retiro
-/// Franja en la que se pueden programar retiros. Si la cantina abre o cierra
-/// a otra hora, cambiá estos valores (y los de HORARIO_RETIRO en la web).
-const horaRetiroDesde = '07:30';
-const horaRetiroHasta = '18:00';
-const _intervaloMin = 15;
-const _anticipacionMin = 20;
+/// Momentos en los que se puede retirar un pedido. Si cambian los horarios
+/// de los recreos, se cambian acá (y en HORARIOS_RETIRO de la web).
+/// `hasta` es cuándo termina el recreo: pasada esa hora ya no se ofrece.
+/// El almuerzo no tiene horario de fin, así que se ofrece siempre.
+const List<({String nombre, String? desde, String? hasta})> horariosRetiro = [
+  (nombre: '1er recreo', desde: '9:20', hasta: '9:35'),
+  (nombre: '2do recreo', desde: '10:55', hasta: '11:10'),
+  (nombre: '3er recreo', desde: '12:30', hasta: '12:40'),
+  (nombre: 'Almuerzo', desde: null, hasta: null),
+];
 
-int _aMinutos(String hhmm) {
-  final partes = hhmm.split(':');
+int _aMinutos(String hmm) {
+  final partes = hmm.split(':');
   return int.parse(partes[0]) * 60 + int.parse(partes[1]);
 }
 
-String _aTexto(int min) =>
-    '${(min ~/ 60).toString().padLeft(2, '0')}:${(min % 60).toString().padLeft(2, '0')}';
+/// Texto que se guarda en el pedido y se muestra: "1er recreo (9:20 a 9:35)".
+String etiquetaHorario(({String nombre, String? desde, String? hasta}) h) =>
+    h.desde == null ? h.nombre : '${h.nombre} (${h.desde} a ${h.hasta})';
 
-/// Horarios de hoy que todavía se pueden elegir, de 15 en 15 minutos,
-/// dejando al menos 20 minutos para preparar el pedido.
+/// Momentos de retiro que todavía se pueden elegir hoy (los recreos que ya
+/// terminaron no aparecen).
 List<String> horariosDeRetiro(DateTime ahora) {
-  final minimo = max(_aMinutos(horaRetiroDesde), ahora.hour * 60 + ahora.minute + _anticipacionMin);
-  final primero = (minimo / _intervaloMin).ceil() * _intervaloMin;
+  final minutos = ahora.hour * 60 + ahora.minute;
   return [
-    for (var m = primero; m <= _aMinutos(horaRetiroHasta); m += _intervaloMin) _aTexto(m),
+    for (final h in horariosRetiro)
+      if (h.hasta == null || minutos < _aMinutos(h.hasta!)) etiquetaHorario(h),
   ];
 }
 

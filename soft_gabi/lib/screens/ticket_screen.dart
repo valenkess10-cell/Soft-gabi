@@ -87,7 +87,7 @@ class TicketScreen extends StatelessWidget {
               ),
               child: Text(
                 pedido.horaRetiro != null
-                    ? '🕒 Retirás hoy a las ${pedido.horaRetiro}'
+                    ? '🕒 Retirás en el ${pedido.horaRetiro}'
                     : '🕒 Lo preparamos lo antes posible',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF78350F)),

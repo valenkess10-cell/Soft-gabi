@@ -27,28 +27,32 @@ export function etiquetaMetodoPago(valor) {
 }
 
 // ============ HORARIO DE RETIRO ============
-// Franja en la que se pueden programar retiros. Cambiá estos valores si la
-// cantina abre o cierra a otra hora (y los de pedidos_util.dart en la app).
-export const HORARIO_RETIRO = { desde: '07:30', hasta: '18:00', intervaloMin: 15, anticipacionMin: 20 }
+// Momentos en los que se puede retirar un pedido. Si cambian los horarios de
+// los recreos, se cambian acá (y en horariosRetiro de pedidos_util.dart).
+// `hasta` es cuándo termina el recreo: pasada esa hora ya no se ofrece.
+// El almuerzo no tiene horario de fin, así que se ofrece siempre.
+export const HORARIOS_RETIRO = [
+  { nombre: '1er recreo', desde: '9:20', hasta: '9:35' },
+  { nombre: '2do recreo', desde: '10:55', hasta: '11:10' },
+  { nombre: '3er recreo', desde: '12:30', hasta: '12:40' },
+  { nombre: 'Almuerzo', desde: null, hasta: null },
+]
 
-function _aMinutos(hhmm) {
-  const [h, m] = hhmm.split(':').map(Number)
+function _aMinutos(hmm) {
+  const [h, m] = hmm.split(':').map(Number)
   return h * 60 + m
 }
 
-function _aTexto(min) {
-  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+// Texto que se guarda en el pedido y se muestra: "1er recreo (9:20 a 9:35)".
+export function etiquetaHorario(h) {
+  return h.desde ? `${h.nombre} (${h.desde} a ${h.hasta})` : h.nombre
 }
 
-// Horarios de hoy que todavía se pueden elegir, de 15 en 15 minutos, dejando
-// al menos 20 minutos para preparar el pedido.
+// Momentos de retiro que todavía se pueden elegir hoy (los recreos que ya
+// terminaron no aparecen).
 export function horariosDeRetiro(ahora = new Date()) {
-  const { desde, hasta, intervaloMin, anticipacionMin } = HORARIO_RETIRO
-  const minimo = Math.max(_aMinutos(desde), ahora.getHours() * 60 + ahora.getMinutes() + anticipacionMin)
-  const primero = Math.ceil(minimo / intervaloMin) * intervaloMin
-  const lista = []
-  for (let m = primero; m <= _aMinutos(hasta); m += intervaloMin) lista.push(_aTexto(m))
-  return lista
+  const minutos = ahora.getHours() * 60 + ahora.getMinutes()
+  return HORARIOS_RETIRO.filter((h) => !h.hasta || minutos < _aMinutos(h.hasta)).map(etiquetaHorario)
 }
 
 // ============ LÍNEAS DEL CARRITO ============
